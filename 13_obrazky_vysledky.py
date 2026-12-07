@@ -6,7 +6,7 @@ import matplotlib; matplotlib.use('Agg'); import matplotlib.pyplot as plt
 from matplotlib.patches import FancyBboxPatch
 from matplotlib.ticker import FuncFormatter
 from sklearn.metrics import roc_curve
-from common import load, OUT_, DATA
+from common import load, wilson, OUT_, DATA
 from recal_utils import COMPARISONS
 
 O = OUT_
@@ -37,7 +37,7 @@ def arr(ax, x1, y1, x2, y2):
     ax.annotate('', (x2, y2), (x1, y1), arrowprops=dict(arrowstyle='->', lw=1.2, color='#444'))
 
 
-#prehľad postupu
+# ---------- prehľad postupu
 fig, ax = plt.subplots(figsize=(10, 2.3)); ax.axis('off'); ax.set_xlim(0, 10); ax.set_ylim(0, 2.3)
 for x, t, c in [(0.05, f'Dáta\n{nt(len(raw))} hospitalizácií\n579 premenných', '#eef3fa'),
                 (2.05, 'Definícia úlohy\nudalosť, 65 vstupov,\nvylúčenie preložených', '#eef3fa'),
@@ -51,7 +51,7 @@ ax.text(5, 0.25, 'Rekalibrácia (H4): parametre sa učia na predchádzajúcej vl
         ha='center', fontsize=8.8, color=MUTED)
 plt.tight_layout(pad=0.3); plt.savefig(O + 'postup_prehlad.png', dpi=200); plt.close()
 
-#tok pacientov
+# ---------- tok pacientov
 fig, ax = plt.subplots(figsize=(10, 4.8)); ax.axis('off'); ax.set_xlim(0, 11); ax.set_ylim(0, 5.2)
 box(ax, 3.8, 4.2, 3.4, 0.8, f'Hospitalizácie s COVID-19\nn = {nt(len(raw))}', '#f2f2f2', 9.5)
 box(ax, 7.75, 2.95, 3.15, 1.0, f'Vylúčené: preklad na iné pracovisko\n(neznámy výsledok), n = {st["preložený"]}\n→ citlivostná analýza', '#fbeee6')
@@ -65,22 +65,22 @@ for i, w in enumerate([1, 2, 3, 4]):
     arr(ax, 5.5, 2.9, x + 1.15, 1.9)
 plt.tight_layout(pad=0.3); plt.savefig(O + 'tok_pacientov.png', dpi=200); plt.close()
 
-#posun medzi vlnami
-g = df.groupby('vlna'); ev = g.y.mean(); n = g.size(); se = np.sqrt(ev * (1 - ev) / n)
+# ---------- posun medzi vlnami
+g = df.groupby('vlna'); ev = g.y.mean(); n = g.size(); wlo, whi = wilson(g.y.sum(), n)
 fig, axes = plt.subplots(1, 4, figsize=(11, 3.2))
-items = [('Podiel udalostí (%)', 100 * ev, 100 * 1.96 * se), ('Medián veku (roky)', g.Vek.median(), None),
+items = [('Podiel udalostí (%)', 100 * ev, 100 * np.clip(np.vstack([ev.values - wlo, whi - ev.values]), 0, None)), ('Medián veku (roky)', g.Vek.median(), None),
          ('Podiel očkovaných (%)', 100 * g['Vakcinácia'].mean(), None),
          ('Medián CRP (mg/l)', g['S-CRP_prva_hodnota'].median(), None)]
 for ax, (t, v, e) in zip(axes, items):
     ax.bar(v.index, v.values, color=BLUE, width=0.6, yerr=e, capsize=3, error_kw=dict(ecolor=INK, lw=1))
-    top = v.values + (e.values if e is not None else 0)
+    top = v.values + (e[1] if e is not None else 0)
     for x, y, tp in zip(v.index, v.values, top):
         ax.text(x, tp + v.max() * 0.04, num(y, 1), ha='center', va='bottom', fontsize=8.5, color=INK)
     ax.set_title(t, fontsize=9.5, color=INK); ax.set_xticks([1, 2, 3, 4]); ax.set_xticklabels(['vlna 1', 'vlna 2', 'vlna 3', 'vlna 4'], fontsize=8)
     ax.set_ylim(0, top.max() * 1.22); ax.yaxis.grid(True, color=GRID); ax.set_axisbelow(True); comma(ax, x=False)
 plt.tight_layout(); plt.savefig(O + 'posun_vlny.png', dpi=200); plt.close()
 
-# metriky v čase
+# ---------- metriky v čase
 fig, axes = plt.subplots(1, 3, figsize=(11, 3.6))
 for ax, met, ttl, ref in zip(axes, ['AUROC', 'CITL', 'sklon'], ['AUROC', 'CITL (0 = ideálna hodnota)', 'Kalibračný sklon (1 = ideálna hodnota)'], [None, 0, 1]):
     for k, nm, col, off in [('XGB', 'XGBoost', BLUE, -0.08), ('LR', 'logistická regresia', ORANGE, 0.08)]:
@@ -95,7 +95,7 @@ for ax, met, ttl, ref in zip(axes, ['AUROC', 'CITL', 'sklon'], ['AUROC', 'CITL (
 h, l = axes[0].get_legend_handles_labels(); fig.legend(h, l, loc='lower center', ncol=2, fontsize=9)
 plt.tight_layout(rect=(0, 0.08, 1, 1)); plt.savefig(O + 'metriky_v_case.png', dpi=200); plt.close()
 
-#ROC krivky
+# ---------- ROC krivky
 P = pd.read_csv(O + 'predictions_waves2-4.csv'); oof = pd.read_csv(O + 'oof_wave1.csv')
 shades = {1: '#9fc0e6', 2: '#5f8fcc', 3: '#2d62a8', 4: '#0b2f66'}
 fig, axes = plt.subplots(1, 2, figsize=(10, 4.4), sharey=True)
@@ -111,7 +111,7 @@ for ax, (k, nm) in zip(axes, [('XGB', 'XGBoost'), ('LR', 'Logistická regresia')
 axes[0].set_ylabel('Citlivosť')
 plt.tight_layout(); plt.savefig(O + 'roc_krivky.png', dpi=200); plt.close()
 
-# schéma validácie
+# ---------- schéma validácie
 fig, ax = plt.subplots(figsize=(11, 5.0)); ax.axis('off'); ax.set_xlim(0, 12); ax.set_ylim(0, 5.6)
 B, G, Or = '#dbe7f5', '#e3f1df', '#f8e3d6'
 ax.text(0.1, 5.35, 'A. Interná validácia na vlne 1 (vnorená krížová validácia)', fontsize=10.5, weight='bold')
@@ -130,16 +130,16 @@ ax.text(0.2, 0.3, 'Predspracovanie (vyradenie premenných s viac ako 50 % chýba
         'sa učí vždy len na tréningovej časti.', fontsize=8.3, style='italic', color=MUTED)
 plt.tight_layout(pad=0.3); plt.savefig(O + 'schema_validacie.png', dpi=200); plt.close()
 
-# kalibračné grafy
+# ---------- kalibračné grafy
 fig, axes = plt.subplots(2, 3, figsize=(10.5, 7.2), sharex=True, sharey=True)
 for i, (k, nm, col) in enumerate([('XGB', 'XGBoost', BLUE), ('LR', 'Logistická regresia', ORANGE)]):
     for j, w in enumerate([2, 3, 4]):
         ax = axes[i, j]; d = P.query('model==@k and vlna==@w')
         q = pd.qcut(d.p, 10, duplicates='drop')
-        gg = d.groupby(q, observed=True).agg(p=('p', 'mean'), y=('y', 'mean'), n=('y', 'size'))
-        se_ = np.sqrt(gg.y * (1 - gg.y) / gg.n)
+        gg = d.groupby(q, observed=True).agg(p=('p', 'mean'), y=('y', 'mean'), k=('y', 'sum'), n=('y', 'size'))
+        lo_, hi_ = wilson(gg.k, gg.n)                  # Wilsonov 95 % interval pozorovaného podielu
         ax.plot([0, 1], [0, 1], ls='--', c=GREY, lw=1)
-        ax.errorbar(gg.p, gg.y, yerr=1.96 * se_, fmt='o-', ms=4, capsize=2, c=col, lw=1.5)
+        ax.errorbar(gg.p, gg.y, yerr=[np.clip(gg.y - lo_, 0, None), np.clip(hi_ - gg.y, 0, None)], fmt='o-', ms=4, capsize=2, c=col, lw=1.5)
         r = tm.query('model==@k and vlna==@w').iloc[0]
         ax.set_title(f'{nm} – vlna {w}', fontsize=9.5, color=INK)
         ax.text(0.04, 0.95, f'CITL {num(r.CITL)}\nsklon {num(r.sklon)}\nAUROC {num(r.AUROC, 3)}', transform=ax.transAxes,
@@ -149,7 +149,7 @@ for i, (k, nm, col) in enumerate([('XGB', 'XGBoost', BLUE), ('LR', 'Logistická 
         if j == 0: ax.set_ylabel('Pozorovaný podiel udalostí')
 plt.tight_layout(); plt.savefig(O + 'kalibracne_grafy.png', dpi=200); plt.close()
 
-#H1
+# ---------- H1
 h = json.load(open(O + 'H1.json')); s = json.load(open(O + 'sens_H1.json')); s2 = json.load(open(O + 'sens2_H1.json'))
 rows = [('XGBoost – hlavná analýza', h['XGB'], BLUE, 'o', True), ('Logistická regresia – hlavná analýza', h['LR'], ORANGE, 'o', True),
         ('XGBoost – preložený = bez udalosti', s['XGB'], BLUE, 's', False), ('Logistická regresia – preložený = bez udalosti', s['LR'], ORANGE, 's', False),
@@ -167,7 +167,7 @@ ax.set_xlabel('|CITL₄| − |CITL₂| (kladná hodnota = väčšia odchýlka vo
 ax.xaxis.grid(True, color=GRID); ax.set_axisbelow(True); comma(ax, y=False)
 plt.tight_layout(rect=(0, 0, 0.84, 1)); plt.savefig(O + 'h1_rozdiel.png', dpi=200); plt.close()
 
-# H2
+# ---------- H2
 TIT = {'muži − ženy': 'muži − ženy', 'vek > 80 − vek 66–80': 'vek > 80 − vek 66 – 80', 'DM áno − DM nie': 'diabetes áno − nie'}
 H2 = pd.read_csv(O + 'H2.csv')
 fig, axes = plt.subplots(1, 3, figsize=(10.5, 3.3), sharex=True)
@@ -183,10 +183,10 @@ for ax, comp in zip(axes, COMPARISONS):
     ax.set_xlim(-1.9, 1.5); ax.set_ylim(-0.5, 2.5); comma(ax, y=False)
 h_, l_ = axes[0].get_legend_handles_labels()
 fig.legend(h_, l_, loc='lower center', ncol=2, fontsize=9)
-fig.text(0.5, 0.11, 'Rozdiel CITL medzi skupinami (A − B) s 95 % IS; * = významné po Holmovej korekcii', ha='center', fontsize=9, color=INK)
+fig.text(0.5, 0.11, 'Rozdiel CITL medzi skupinami (A − B) s 95 % IS (neupravené na viacnásobné porovnávanie); * = p (Holm) < 0,05', ha='center', fontsize=9, color=INK)
 plt.tight_layout(rect=(0, 0.15, 1, 1)); plt.savefig(O + 'h2_rozdiely.png', dpi=200); plt.close()
 
-#H4
+# ---------- H4
 R = pd.read_csv(O + 'H4_globalne.csv')
 MN = {'none': 'bez rekalibrácie', 'intercept': 'intercept', 'intercept_slope': 'intercept + sklon'}
 fig, axes = plt.subplots(1, 2, figsize=(10.5, 3.3), sharex=True)
@@ -202,7 +202,7 @@ h_, l_ = axes[0].get_legend_handles_labels(); fig.legend(h_, l_, loc='lower cent
 fig.text(0.5, 0.11, 'CITL na testovacej vlne s 95 % intervalom spoľahlivosti', ha='center', fontsize=9, color=INK)
 plt.tight_layout(rect=(0, 0.15, 1, 1)); plt.savefig(O + 'h4_rekalibracia.png', dpi=200); plt.close()
 
-#zloženie udalosti
+# ---------- zloženie udalosti
 Z = pd.read_csv(O + 'zlozenie_udalosti.csv')
 fig, axes = plt.subplots(1, 2, figsize=(10.5, 3.6))
 ct = pd.crosstab(raw.vlna, raw['Stav prepustenia'], normalize='index') * 100

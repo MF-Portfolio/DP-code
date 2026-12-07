@@ -32,7 +32,7 @@ LBL = {'muži': 'muži', 'ženy': 'ženy', '>80': 'vek > 80', '66–80': 'vek 66
 TIT = {'muži − ženy': 'Pohlavie', 'vek > 80 − vek 66–80': 'Vek', 'DM áno − DM nie': 'Diabetes mellitus'}
 MOD = [('XGB', 'XGBoost (hlavný model)'), ('LR', 'Logistická regresia (referenčný model)')]
 
-# 1) chýbajúce hodnoty podľa vĺn (teplotná mapa)
+# ---------- 1) chýbajúce hodnoty podľa vĺn (teplotná mapa)
 coh = load()
 VAR = ['S-Chol_prva_hodnota', 'S-IgA_prva_hodnota', 'S-IgG_prva_hodnota', 'S-AMS_prva_hodnota', 'S-LD_prva_hodnota',
        'sat_s_o2_prva', 'NK_prva_hodnota', 'CD19+_prva_hodnota', 'sat_bez_o2_prva', 'S-KM_prva_hodnota',
@@ -52,7 +52,7 @@ cb = fig.colorbar(im, ax=ax, fraction=0.04, pad=0.03); cb.set_label('Chýbajúce
 cb.outline.set_visible(False)
 plt.tight_layout(); plt.savefig(O + 'chybajuce_vlny.png', dpi=200); plt.close()
 
-# 2) vylúčení (preložení) pacienti: podiel podľa vĺn a SMD
+# ---------- 2) vylúčení (preložení) pacienti: podiel podľa vĺn a SMD
 VYL = pd.read_csv(O + 'vylucenie_podla_vln.csv'); VCH = pd.read_csv(O + 'zaradeni_vs_vylucni.csv')
 fig, (a1, a2) = plt.subplots(1, 2, figsize=FS(10.5, 4.3), gridspec_kw=dict(width_ratios=[1, 1.45]))
 y = np.arange(4)[::-1]
@@ -76,7 +76,7 @@ a2.set_xlabel('SMD (vylúčené − zaradené)'); a2.xaxis.grid(True, color=GRID
 a2.set_title('b) Štandardizovaný rozdiel charakteristík', fontsize=9.5, color=INK, loc='left')
 plt.tight_layout(); plt.savefig(O + 'vylucni_smd.png', dpi=200); plt.close()
 
-# 3) pätiny predikovaného rizika
+# ---------- 3) pätiny predikovaného rizika
 PAT = pd.read_csv(O + 'patiny_vlny.csv')
 fig, axes = plt.subplots(1, 3, figsize=FS(10.5, 3.7), sharey=True)
 for ax, w in zip(axes, [2, 3, 4]):
@@ -95,7 +95,7 @@ h_, l_ = axes[0].get_legend_handles_labels()
 fig.legend(h_, l_, loc='lower center', ncol=2, fontsize=8.8)
 plt.tight_layout(rect=(0, 0.08, 1, 1)); plt.savefig(O + 'patiny_vlny.png', dpi=200); plt.close()
 
-# 4) skupinové CITL oboch modelov
+# ---------- 4) skupinové CITL oboch modelov
 fig, axes = plt.subplots(2, 3, figsize=FS(10.5, 6.4), sharey=True)
 for i, (m, mn) in enumerate(MOD):
     for j, (comp, (col, a, b)) in enumerate(COMPARISONS.items()):
@@ -115,7 +115,7 @@ for i, (m, mn) in enumerate(MOD):
 fig.text(0.5, 0.995, 'Kladné CITL = model riziko podhodnocuje, záporné = nadhodnocuje', ha='center', va='top', fontsize=8.8, color=MUTED)
 plt.tight_layout(rect=(0, 0, 1, 0.97)); plt.savefig(O + 'skupinove_citl.png', dpi=200); plt.close()
 
-# 5) diskriminácia a chybovosť podľa skupín
+# ---------- 5) diskriminácia a chybovosť podľa skupín
 ORD = [('muži − ženy', 'muži'), ('muži − ženy', 'ženy'), ('vek > 80 − vek 66–80', '>80'), ('vek > 80 − vek 66–80', '66–80'),
        ('DM áno − DM nie', 'áno'), ('DM áno − DM nie', 'nie')]
 MET = [('AUROC', 'AUROC', (0.5, 1.0)), ('sklon', 'Kalibračný sklon', (0, 2.6)), ('TPR', 'Citlivosť (TPR)', (0.5, 1.03)),
@@ -141,7 +141,7 @@ h_, l_ = axes[0, 0].get_legend_handles_labels()
 fig.legend(h_, l_, loc='lower center', ncol=3, fontsize=8.8)
 plt.tight_layout(rect=(0, 0.05, 1, 1)); plt.savefig(O + 'chybovost_skupiny.png', dpi=200); plt.close()
 
-#  6) test H3: rozdiel zmien a zmena absolútneho rozdielu
+# ---------- 6) test H3: rozdiel zmien a zmena absolútneho rozdielu
 H3 = pd.read_csv(O + 'H3.csv')
 fig, axes = plt.subplots(1, 2, figsize=FS(10.5, 3.4), sharey=True)
 yb = np.arange(3)[::-1]

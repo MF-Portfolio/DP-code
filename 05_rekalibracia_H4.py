@@ -13,14 +13,16 @@ from recal_utils import (citl_fast, fit_recal, apply_recal, attach_groups, COMPA
 mode = sys.argv[1] if len(sys.argv) > 1 else 'exclude'
 PFX = {'exclude': '', 'nonevent': 'sens_', 'event': 'sens2_', 'death': 'sens3_'}[mode]
 B = CFG['bootstrap_B_rekalibracia']
-METHODS = ['none', 'intercept', 'intercept_slope']
+METHODS = CFG['recalibration']['methods']
+TRANSITIONS = [tuple(t) for t in CFG['recalibration']['transitions']]
 df = load(mode)
 P = attach_groups(pd.read_csv(OUT_ + PFX + 'predictions_waves2-4.csv'), df)
 
 
 def evaluate(y, p, grp):
+    sl = slope(y, p)
     out = dict(CITL=citl_fast(y, p), absCITL=abs(citl_fast(y, p)), Brier=brier_score_loss(y, p),
-               AUROC=roc_auc_score(y, p), sklon=slope(y, p), predikovane=p.mean(), pozorovane=y.mean())
+               AUROC=roc_auc_score(y, p), sklon=sl, sklon_odchylka=abs(sl - 1), predikovane=p.mean(), pozorovane=y.mean())
     gc = []
     for comp, (col, a, b) in COMPARISONS.items():
         ca = citl_fast(y[grp[col] == a], p[grp[col] == a]); cb = citl_fast(y[grp[col] == b], p[grp[col] == b])
@@ -33,7 +35,7 @@ def evaluate(y, p, grp):
 
 rows, params, diffs = [], [], []
 for m in ['XGB', 'LR']:
-    for wu, wt in [(2, 3), (3, 4)]:
+    for wu, wt in TRANSITIONS:
         U = P.query('model==@m and vlna==@wu'); T = P.query('model==@m and vlna==@wt')
         yu, pu = U.y.values, U.p.values; yt, pt = T.y.values, T.p.values
         gt = {c: T[c].values for c in ['pohl', 'vek_kat', 'dm']}
@@ -54,14 +56,14 @@ for m in ['XGB', 'LR']:
         for meth in METHODS:
             r = dict(model=m, prechod=f'{wu}→{wt}', metoda=meth, **point[meth])
             for c in ['CITL', 'sklon', 'Brier', 'AUROC', 'rozpatie']:
-                r[c + '_lo'] = reps[meth][c].quantile(.025); r[c + '_hi'] = reps[meth][c].quantile(.975)
+                r[c + '_lo'] = np.nanquantile(reps[meth][c], .025); r[c + '_hi'] = np.nanquantile(reps[meth][c], .975)
             rows.append(r)
         for meth, ref in [('intercept', 'none'), ('intercept_slope', 'none'), ('intercept_slope', 'intercept')]:
-            for c in ['absCITL', 'Brier', 'AUROC', 'rozpatie'] + [f'gap[{k}]' for k in COMPARISONS]:
+            for c in ['absCITL', 'sklon_odchylka', 'Brier', 'AUROC', 'rozpatie'] + [f'gap[{k}]' for k in COMPARISONS]:
                 dr = reps[meth][c].values - reps[ref][c].values
                 diffs.append(dict(model=m, prechod=f'{wu}→{wt}', porovnanie=f'{meth} − {ref}', metrika=c,
-                                  rozdiel=point[meth][c] - point[ref][c], lo=np.quantile(dr, .025),
-                                  hi=np.quantile(dr, .975), p=boot_p(dr) if np.std(dr) > 0 else np.nan))
+                                  rozdiel=point[meth][c] - point[ref][c], lo=np.nanquantile(dr, .025),
+                                  hi=np.nanquantile(dr, .975), p=boot_p(dr) if np.nanstd(dr) > 0 else np.nan))
 R = pd.DataFrame(rows); D = pd.DataFrame(diffs); PR = pd.DataFrame(params)
 R.to_csv(OUT_ + PFX + 'H4_globalne.csv', index=False); D.to_csv(OUT_ + PFX + 'H4_rozdiely.csv', index=False)
 PR.to_csv(OUT_ + PFX + 'H4_parametre.csv', index=False)

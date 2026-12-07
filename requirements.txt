@@ -1,5 +1,5 @@
-# verzie, s ktorými boli výsledky overené (identické predikcie pri opakovanom behu)
-python==3.13.18
+# Python 3.13 (overené s 3.13.18) – verziu interpretera pip neinštaluje, nainštalujte ju samostatne
+# (napr. pyenv, conda alebo python.org); presnú verziu z behu zaznamená vysledky/manifest_*.json.
 numpy==2.5.3
 pandas==3.0.5
 scipy==1.18.1

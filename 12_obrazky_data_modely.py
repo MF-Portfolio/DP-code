@@ -16,7 +16,7 @@ from matplotlib.ticker import FuncFormatter
 CF = FuncFormatter(lambda v, _: (f'{v:g}').replace('.', ',').replace('-', '−'))
 df = load('exclude'); feats = feature_list(df); pk = pickle.load(open(O + 'final_models.pkl', 'rb'))
 
-#  1) charakteristiky kohorty podľa vĺn
+# ---------- 1) charakteristiky kohorty podľa vĺn
 def med(s): s = s.dropna(); return f"{s.median():.1f} ({s.quantile(.25):.1f} – {s.quantile(.75):.1f})".replace('.', ',')
 def pct(s): return f"{100 * s.astype(float).mean():.1f}".replace('.', ',')
 rows = []
@@ -39,7 +39,7 @@ for lab, c, t in spec:
     rows.append(r)
 pd.DataFrame(rows).to_csv(O + 'charakteristiky_vlny.csv', index=False)
 
-# 2) rozdelenia vybraných vstupov podľa vĺn
+# ---------- 2) rozdelenia vybraných vstupov podľa vĺn
 vars_ = [('Vek', 'vek (roky)', False), ('S-CRP_prva_hodnota', 'CRP (mg/l, log. os)', True), ('S-Urea_prva_hodnota', 'urea (mmol/l, log. os)', True),
          ('Ly abs_prva_hodnota', 'lymfocyty (10⁹/l, log. os)', True), ('sat_bez_o2_prva', 'saturácia bez O₂ (%)', False),
          ('D-dimér HS_prva_hodnota', 'D-dimér (log. os)', True)]
@@ -59,7 +59,7 @@ for ax, (c, lab, lg) in zip(axes.ravel(), vars_):
         ax.yaxis.set_major_formatter(CF)
 plt.tight_layout(); plt.savefig(O + 'vstupy_vlny.png', dpi=200); plt.close()
 
-#3) dôležitosť premenných
+# ---------- 3) dôležitosť premenných
 NM = pd.read_csv(O + 'atributy_pouzite.csv').set_index('premenna_v_subore').opis.to_dict()
 def nice(c):
     k = 'Pohlavie' if c == 'muz' else c
@@ -87,7 +87,7 @@ for ax in axes:
     ax.tick_params(axis='y', labelsize=8); ax.xaxis.grid(True, color=GRID); ax.set_axisbelow(True)
 plt.tight_layout(); plt.savefig(O + 'dolezitost_premennych.png', dpi=200); plt.close()
 
-#4) vlna 1: kalibrácia a ROC OOF predikcií
+# ---------- 4) vlna 1: kalibrácia a ROC OOF predikcií
 oof = pd.read_csv(O + 'oof_wave1.csv')
 fig, axes = plt.subplots(1, 2, figsize=(10, 4.2))
 for m, c, lab in [('XGB', BLUE, 'XGBoost'), ('LR', ORANGE, 'logistická regresia')]:
@@ -103,7 +103,7 @@ for ax in axes:
     ax.xaxis.set_major_formatter(CF); ax.yaxis.set_major_formatter(CF); ax.grid(True, color=GRID); ax.set_axisbelow(True)
 plt.tight_layout(); plt.savefig(O + 'vlna1_kalibracia_roc.png', dpi=200); plt.close()
 
-#5) rozdelenie predikcií hlavného modelu podľa vĺn a výsledku
+# ---------- 5) rozdelenie predikcií hlavného modelu podľa vĺn a výsledku
 P = attach_groups(pd.read_csv(O + 'predictions_waves2-4.csv'), df)
 fig, axes = plt.subplots(1, 3, figsize=(10, 3.2), sharey=True)
 bins = np.linspace(0, 1, 26)
@@ -115,7 +115,7 @@ for ax, w in zip(axes, [2, 3, 4]):
 axes[0].set_ylabel('Hustota'); axes[0].legend(frameon=False, fontsize=8.5)
 plt.tight_layout(); plt.savefig(O + 'rozdelenie_predikcii.png', dpi=200); plt.close()
 
-#6) skupinové kalibračné grafy (kvintily)
+# ---------- 6) skupinové kalibračné grafy (kvintily)
 fig, axes = plt.subplots(1, 3, figsize=(10, 3.4), sharex=True, sharey=True)
 cfg = [(3, 'pohl', [('muži', BLUE), ('ženy', ORANGE)], 'vlna 3: pohlavie'),
        (4, 'vek_kat', [('>80', BLUE), ('66–80', ORANGE)], 'vlna 4: vek'),
@@ -133,7 +133,7 @@ for ax, (w, col, grp, tit) in zip(axes, cfg):
 axes[0].set_ylabel('Pozorovaný podiel udalostí')
 plt.tight_layout(); plt.savefig(O + 'skupinova_kalibracia.png', dpi=200); plt.close()
 
-#7) rekalibračné krivky (XGBoost)
+# ---------- 7) rekalibračné krivky (XGBoost)
 fig, axes = plt.subplots(1, 2, figsize=(10, 3.6), sharey=True)
 pp = np.linspace(0.005, 0.95, 200)
 for ax, (wu, wt) in zip(axes, [(2, 3), (3, 4)]):

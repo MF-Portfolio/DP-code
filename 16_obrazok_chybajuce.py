@@ -6,7 +6,7 @@ O = OUT_
 BLUE, ORANGE, INK, MUTED, GRID = '#1f5fa8', '#b5532a', '#222222', '#666666', '#e5e5e5'
 plt.rcParams.update({'font.size': 10, 'axes.spines.top': False, 'axes.spines.right': False,
                      'xtick.color': MUTED, 'ytick.color': INK})
-# chýbajúce hodnoty (vlna 1)
+# --- chýbajúce hodnoty (vlna 1)
 df = load(); w = df[df.vlna == 1]; f = feature_list(df)
 m = (w[f].isna().mean() * 100).sort_values(ascending=False).head(20)
 names = {'S-Chol': 'cholesterol', 'S-IgA': 'imunoglobulín A', 'S-Ig M': 'imunoglobulín M', 'S-IgG': 'imunoglobulín G',

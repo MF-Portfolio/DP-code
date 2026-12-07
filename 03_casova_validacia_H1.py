@@ -1,7 +1,7 @@
 """Úloha 5: časová validácia zafixovaných modelov na vlnách 2–4 a test H1."""
 import json, pickle, sys, numpy as np, pandas as pd
 import matplotlib; matplotlib.use('Agg'); import matplotlib.pyplot as plt
-from common import CFG, load, X_of, metrics, bootstrap, SEED, OUT_, DATA
+from common import CFG, load, X_of, metrics, bootstrap, wilson, SEED, OUT_, DATA, TEST_WAVES
 
 mode = sys.argv[1] if len(sys.argv) > 1 else 'exclude'
 OUT = OUT_ + {'exclude': '', 'nonevent': 'sens_', 'event': 'sens2_', 'death': 'sens3_'}[mode]
@@ -10,7 +10,7 @@ df = load(mode); pk = pickle.load(open(OUT + 'final_models.pkl', 'rb'))
 models, feats = pk['models'], pk['feats']
 rows, boots, preds = [], {}, []
 for name, mdl in models.items():
-    for w in [2, 3, 4]:
+    for w in TEST_WAVES:
         d = df[df.vlna == w]
         p = mdl.predict_proba(X_of(d, feats))[:, 1]
         preds.append(pd.DataFrame({'model': name, 'vlna': w, 'y': d.y.values, 'p': p,
@@ -32,8 +32,6 @@ print(tab.round(3).to_string(index=False))
 # H1: |CITL4| - |CITL2| ; vlny sú nezávislé vzorky -> nezávislé bootstrap replikácie
 h1 = {}
 for name in models:
-    d2 = df[df.vlna == 2]; d4 = df[df.vlna == 4]
-    from common import citl
     c2 = tab.query('model==@name and vlna==2').CITL.iloc[0]
     c4 = tab.query('model==@name and vlna==4').CITL.iloc[0]
     diff = abs(c4) - abs(c2)
@@ -49,13 +47,13 @@ if mode == 'exclude':
     fig, axes = plt.subplots(2, 3, figsize=(12, 8), sharex=True, sharey=True)
     P = pd.concat(preds)
     for i, name in enumerate(['XGB', 'LR']):
-        for j, w in enumerate([2, 3, 4]):
+        for j, w in enumerate(TEST_WAVES):
             ax = axes[i, j]; d = P.query('model==@name and vlna==@w')
             q = pd.qcut(d.p, 10, duplicates='drop')
-            g = d.groupby(q, observed=True).agg(p=('p', 'mean'), y=('y', 'mean'), n=('y', 'size'))
-            se = np.sqrt(g.y * (1 - g.y) / g.n)
+            g = d.groupby(q, observed=True).agg(p=('p', 'mean'), y=('y', 'mean'), k=('y', 'sum'), n=('y', 'size'))
+            lo, hi = wilson(g.k, g.n)                  # Wilsonov interval (nenulová šírka aj pri 0 udalostiach)
             ax.plot([0, 1], [0, 1], ls='--', c='grey', lw=1)
-            ax.errorbar(g.p, g.y, yerr=1.96 * se, fmt='o-', ms=4, capsize=2,
+            ax.errorbar(g.p, g.y, yerr=[np.clip(g.y - lo, 0, None), np.clip(hi - g.y, 0, None)], fmt='o-', ms=4, capsize=2,
                         c='#1f5fa8' if name == 'XGB' else '#b5532a')
             r = tab.query('model==@name and vlna==@w').iloc[0]
             ax.set_title(f"{'XGBoost' if name == 'XGB' else 'Logistická regresia'} – vlna {w}\n"

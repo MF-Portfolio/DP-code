@@ -67,6 +67,6 @@ for c in raw.columns:
 A = pd.DataFrame(A); A.to_csv(OUT_ + 'atributy_vsetky.csv', index=False)
 S = A.groupby(['zaradenie', 'dovod']).size().reset_index(name='pocet')
 with pd.ExcelWriter(OUT_ + 'Zoznam_atributov.xlsx') as xw:
-    S.to_excel(xw, 'Prehľad', index=False); U.to_excel(xw, 'Použité vstupy (65)', index=False)
-    A.to_excel(xw, 'Všetky atribúty (579)', index=False)
+    S.to_excel(xw, sheet_name='Prehľad', index=False); U.to_excel(xw, sheet_name='Použité vstupy (65)', index=False)
+    A.to_excel(xw, sheet_name='Všetky atribúty (579)', index=False)
 print(S.to_string(index=False)); print(len(U), len(A), len(dropped))

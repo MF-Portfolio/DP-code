@@ -1,4 +1,4 @@
-"""problémy s dátami, počty podľa vĺn a skupín."""
+"""Úloha 2–3: definícia úlohy, problémy s dátami, počty podľa vĺn a skupín."""
 import pandas as pd
 from common import load, COMORB, OUT_, DATA
 pd.set_option('display.width', 250)

@@ -18,7 +18,7 @@ for w in [1, 2, 3, 4]:
 T = pd.DataFrame(rows); T.to_csv(OUT_ + 'prelozeni_opis.csv', index=False)
 pd.set_option('display.width', 200); print(T.round(3).to_string(index=False))
 
-#obrázok: rozdelenie predikovaného rizika podľa stavu pri ukončení hospitalizácie (vlny 2 – 4)
+# ---------- obrázok: rozdelenie predikovaného rizika podľa stavu pri ukončení hospitalizácie (vlny 2 – 4)
 import matplotlib; matplotlib.use('Agg'); import matplotlib.pyplot as plt
 from matplotlib.ticker import FuncFormatter
 plt.rcParams.update({'font.size': 9.5, 'font.family': 'DejaVu Sans', 'axes.spines.top': False, 'axes.spines.right': False,

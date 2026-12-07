@@ -4,7 +4,7 @@ import numpy as np
 from sklearn.base import BaseEstimator, TransformerMixin
 from sklearn.pipeline import Pipeline
 from sklearn.impute import SimpleImputer
-from sklearn.preprocessing import StandardScaler, FunctionTransformer
+from sklearn.preprocessing import StandardScaler
 from sklearn.linear_model import LogisticRegression
 from xgboost import XGBClassifier
 from scipy.stats import loguniform, uniform, randint
@@ -31,10 +31,28 @@ def signed_log(X):
     return np.sign(X) * np.log1p(np.abs(X))
 
 
-def make_lr():
+class LogColumns(BaseEstimator, TransformerMixin):
+    """sign(x)·log(1 + |x|) iba na vybraných stĺpcoch (laboratórne parametre); ostatné vstupy
+    (vek, pohlavie, komorbidity, očkovanie, príznaky, saturácia, teplota) zostávajú bez zmeny.
+    Transformácia nemá parametre učené z dát."""
+    def __init__(self, mask=None):
+        self.mask = mask
+    def fit(self, X, y=None):
+        return self
+    def transform(self, X):
+        X = np.array(X, float, copy=True)
+        m = np.asarray(self.mask, bool)
+        X[:, m] = signed_log(X[:, m])
+        return X
+
+
+def make_lr(feats, labs):
+    """feats: poradie vstupov; labs: laboratórne parametre, ktoré sa logaritmujú.
+    Logaritmus je pred filtrom, aby maska zodpovedala pôvodnému poradiu stĺpcov."""
+    mask = [f in set(labs) for f in feats]
     pipe = Pipeline([
+        ('log', LogColumns(mask)),
         ('drop', DropSparse(CFG['max_na'])),
-        ('log', FunctionTransformer(signed_log)),
         ('imp', SimpleImputer(strategy='median', add_indicator=True)),
         ('sc', StandardScaler()),
         ('clf', LogisticRegression(solver='saga', max_iter=5000, l1_ratio=0.0,
@@ -44,7 +62,7 @@ def make_lr():
     return pipe, grid
 
 
-def make_xgb():
+def make_xgb(feats=None, labs=None):
     pipe = Pipeline([
         ('drop', DropSparse(CFG['max_na'])),
         ('clf', XGBClassifier(objective='binary:logistic', eval_metric='logloss',

@@ -3,12 +3,9 @@ import numpy as np, pandas as pd
 from scipy.special import expit
 from sklearn.linear_model import LogisticRegression
 
-# vopred určené porovnania: názov -> (stĺpec, skupina A, skupina B); rozdiel = A − B
-COMPARISONS = {
-    'muži − ženy': ('pohl', 'muži', 'ženy'),
-    'vek > 80 − vek 66–80': ('vek_kat', '>80', '66–80'),
-    'DM áno − DM nie': ('dm', 'áno', 'nie'),
-}
+from common import CFG
+# vopred určené porovnania z config.json: názov -> (stĺpec, skupina A, skupina B); rozdiel = A − B
+COMPARISONS = {k: tuple(v) for k, v in CFG['comparisons'].items()}
 
 
 def logit(p):
@@ -16,15 +13,46 @@ def logit(p):
     return np.log(p / (1 - p))
 
 
-def citl_fast(y, p, it=50):
-    """CITL = intercept α v modeli logit P(Y=1) = α + logit(p̂) (ofset); Newtonova metóda.
-    Výsledok je zhodný s GLM odhadom v common.citl (overené v 10_reprodukovatelnost.py)."""
-    y = np.asarray(y, float); lp = logit(p); a = 0.0
-    for _ in range(it):
-        mu = expit(a + lp); g = (y - mu).sum(); h = (mu * (1 - mu)).sum()
-        step = g / max(h, 1e-12); a += step
-        if abs(step) < 1e-10:
+class CITLConvergenceError(RuntimeError):
+    pass
+
+
+def citl_fast(y, p, tol=1e-10, max_iter=200):
+    """CITL = α v modeli logit P(Y=1) = α + logit(p̂) (ofset), maximálna vierohodnosť.
+    Skóre g(α) = Σ (y − expit(α + logit p̂)) je v α prísne klesajúce, preto má rovnica g(α) = 0
+    jediný koreň, ak vzorka obsahuje udalosti aj negatívne prípady. Výpočet: Newtonova metóda
+    chránená intervalom [lo, hi], v ktorom g mení znamienko (krok mimo intervalu -> bisekcia).
+    Konvergencia sa kontroluje; bez udalostí alebo bez negatívnych prípadov konečný odhad
+    neexistuje a funkcia vráti NaN. Zhodu s GLM a správanie v nepriaznivých prípadoch overuje
+    10_reprodukovatelnost.py."""
+    y = np.asarray(y, float); lp = logit(p); n = len(y); s = y.sum()
+    if n == 0 or s == 0 or s == n:
+        return float('nan')
+    g = lambda a: (y - expit(a + lp)).sum()
+    # štart: rozdiel logitov pozorovaného a priemerného predikovaného podielu
+    a = float(np.log(s / (n - s)) - logit(np.clip(np.mean(expit(lp)), 1e-12, 1 - 1e-12)))
+    lo, hi = a - 1.0, a + 1.0
+    while g(lo) <= 0:
+        lo -= 2 * (hi - lo)
+    while g(hi) >= 0:
+        hi += 2 * (hi - lo)
+    for _ in range(max_iter):
+        mu = expit(a + lp); ga = (y - mu).sum(); h = (mu * (1 - mu)).sum()
+        if ga > 0:
+            lo = a
+        else:
+            hi = a
+        new = a + ga / h if h > 0 else np.nan
+        if not (lo < new < hi):
+            new = 0.5 * (lo + hi)                      # bisekcia
+        if abs(new - a) < tol or hi - lo < tol:
+            a = new
             break
+        a = new
+    else:
+        raise CITLConvergenceError('citl_fast nekonvergoval')
+    if abs(g(a)) > 1e-6 * max(1.0, n):
+        raise CITLConvergenceError(f'citl_fast: skóre v odhade {g(a):.3g}')
     return float(a)
 
 
@@ -39,7 +67,7 @@ def holm(p):
 
 def boot_p(r):
     """Dvojstranná bootstrapová p-hodnota pre H0: parameter = 0."""
-    r = np.asarray(r); B = len(r)
+    r = np.asarray(r, float); r = r[~np.isnan(r)]; B = len(r)
     lo = ((r <= 0).sum() + 1) / (B + 1); hi = ((r >= 0).sum() + 1) / (B + 1)
     return float(min(1.0, 2 * min(lo, hi)))
 
